@@ -50,6 +50,16 @@ theorem exists_cubicEFX_finite {I G : Type*} [Fintype I] [Nonempty I] [Fintype G
   simpa only [cubicParameters_rate, cubicFactor] using
     exists_parametricEFX_finite cubicParameters cubicSeedHypotheses v nonneg
 
+/-- For a nonempty positive-saturable core, expose the actual output and
+the certified completion run at the paper's exact cubic factor. -/
+theorem exists_cubicEFX_with_run {n m : ℕ} (V : Profile n m) (hn : 0 < n) (hm : n < m)
+    (nonneg : ∀ i g, 0 ≤ V i g) (b : Fin n ↪ Fin m) (support : ∀ i, 0 < V i (b i)) :
+    ∃ X : Allocation n m, ApproxEFX cubicFactor V (bundle X) ∧
+      Nonempty (@CoreRun cubicParameters n m V X) := by
+  obtain ⟨X, fair, run⟩ := exists_parametricEFX_with_run cubicParameters cubicSeedHypotheses
+    V hn hm nonneg b support
+  exact ⟨X, (rateEFX_iff_approxEFX cubicParameters.r_pos V X).mp fair, run⟩
+
 /-- A formulation independent of the project's definition of the cubic coefficient. -/
 theorem exists_cubicRootEFX_finite {I G : Type*} [Fintype I] [Nonempty I] [Fintype G]
     (α : ℝ) (root : 2*α^3 - 2*α^2 + 2*α - 1 = 0)

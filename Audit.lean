@@ -15,6 +15,11 @@ example {I G : Type*} [Fintype I] [Nonempty I] [Fintype G]
   ⟨EFX.cubicFactor, EFX.cubicFactor_zero, EFX.twentyThirtyOne_lt_cubicFactor,
     EFX.exists_cubicEFX_finite v hv⟩
 
+#check EFX.exists_cubicEFX_with_run
+#check EFX.CoreRun.total_operation_bound
+#check EFX.CoreRun.operation_bound
+#check EFX.exists_parametricEFX_from_support_matching
+#print axioms EFX.CoreRun.total_operation_bound
 #check EFX.exists_parametricEFX_finite
 #check EFX.exists_cubicRootEFX_finite
 #check EFX.exists_twentyThirtyFirstsEFX_finite
@@ -85,9 +90,25 @@ run_cmd
   requireProofUses project `EFX.exists_twentyThirtyFirstsEFX_finite
     [`EFX.exists_cubicEFX_finite, `EFX.twentyThirtyOne_lt_cubicFactor]
   requireProofUses project `EFX.exists_parametricEFX_finite
-    [`EFX.exists_matching, `EFX.exists_repairedAllocation, `EFX.complete_initial,
-     `EFX.constant_allocation_subsequence, `EFX.shifted_value,
-     `EFX.exists_rateEFX_of_goods_le_agents]
+    [`EFX.exists_rateEFX_of_positive_core, `EFX.Support.glue_core, `EFX.Support.glue_empty_core,
+     `EFX.exists_matching_of_positive_injection, `EFX.exists_repairedAllocation,
+     `EFX.complete_initial_bounded, `EFX.exists_rateEFX_of_goods_le_agents]
+  requireProofUses project `EFX.exists_parametricEFX_from_support_matching
+    [`EFX.Support.alternating_core, `EFX.Support.glue_core, `EFX.Support.glue_empty_core,
+     `EFX.exists_parametricEFX_with_run]
+  requireProofUses project `EFX.exists_cubicEFX_with_run
+    [`EFX.exists_parametricEFX_with_run, `EFX.compressedScales_spec,
+     `EFX.MatchingPaths.potentialRound_exact, `EFX.MatchingPaths.priceTable_get,
+     `EFX.Completion.bounded_completion, `EFX.Completion.Run.length_lt]
+  requireProofUses project `EFX.CoreRun.total_operation_bound
+    [`EFX.CoreRun.operation_bound, `EFX.preprocessingVisits_le,
+     `EFX.AugmentingPaths.stages_length_le, `EFX.AugmentingPaths.augmentationScans_of_progress,
+     `EFX.AugmentingPaths.sweep_scans]
+  requireProofUses project `EFX.AugmentingPaths.residual_maximum
+    [`EFX.AugmentingPaths.labels_exact, `EFX.AugmentingPaths.residualEdges_positive]
+  requireProofUses project `EFX.CoreRun.operation_bound
+    [`EFX.Completion.CountedRun.operation_bound, `EFX.Completion.Valid.tableAdditions_le,
+     `EFX.Completion.Move.scanWork_le, `EFX.Completion.Move.decreases]
   requireProofUses project `EFX.exists_repairedAllocation
     [`EFX.Initial.Repair.origin_exists, `EFX.Initial.Repair.Stage.advance,
      `EFX.Initial.Repair.Stage.move, `EFX.Initial.Repair.Stage.offender,
@@ -99,8 +120,10 @@ run_cmd
     [`EFX.Parameters.outside_active, `EFX.Completion.matched_value_le_utility]
   requireProofUses project `EFX.Completion.valid_initial [`EFX.RepairedAllocation.repaired]
   requireProofUses project `EFX.complete_initial
-    [`EFX.Completion.exists_extremal, `EFX.Completion.transfer_valid,
-     `EFX.Completion.replacement_deletion_inside, `EFX.Completion.old_deletions_after_loss]
+    [`EFX.complete_initial_bounded, `EFX.Completion.Move.decreases, `EFX.Completion.exists_move,
+     `EFX.Completion.linear_replacement, `EFX.Completion.rotation_decreases_rank,
+     `EFX.Completion.transfer_valid, `EFX.Completion.replacement_deletion_inside,
+     `EFX.Completion.old_deletions_after_loss]
 
   let names := project.toList.map Prod.fst
   let (_, used) := ((names.forM CollectAxioms.collect).run env).run {}
@@ -116,6 +139,6 @@ run_cmd
   let replayed ← clean.replay project
   for name in names do
     unless replayed.contains name do throwError "Kernel replay did not reconstruct {name}."
-  logInfo "The cubic theorem and the 20/31 consequence depend on the reassignment proof."
+  logInfo "The cubic theorem, bounded completion, support reduction, price computation and scan counts passed the dependency audit."
   logInfo m!"Inspected {names.length} project declarations, including {theoremCount} theorems. Transitive axioms: {used.axioms.qsort Name.lt |>.toList}."
   logInfo m!"The kernel replayed all {names.length} project declarations."

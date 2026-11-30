@@ -37,11 +37,11 @@ private lemma weight_append (W : I → I → ℝ) (x : I) (a b : List I) :
   | nil => simp [start, weight]
   | cons y a ih => simp [start, weight, ih, mul_assoc]
 
-private lemma weight_pos (W : I → I → ℝ) (pos : ∀ x y, 0 < W x y) (x : I) (l : List I) :
-    0 < weight W x l := by
+private lemma weight_nonneg (W : I → I → ℝ) (hn : ∀ x y, 0 ≤ W x y) (x : I) (l : List I) :
+    0 ≤ weight W x l := by
   induction l generalizing x with
-  | nil => exact zero_lt_one
-  | cons y l ih => exact mul_pos (pos y x) (ih y)
+  | nil => exact zero_le_one
+  | cons y l ih => exact mul_nonneg (hn y x) (ih y)
 
 variable [Fintype I] [DecidableEq I]
 
@@ -102,7 +102,7 @@ theorem cycle_le_one (W : I → I → ℝ) (diagonal : ∀ x, W x x = 1)
 
 /-- `q j` is attained on a simple path to `j`, dominates all walks to `j`, and
 satisfies the edge inequality obtained by extending a maximizing walk. -/
-theorem exists_walk_potential (W : I → I → ℝ) (pos : ∀ i j, 0 < W i j)
+theorem exists_walk_potential_nonneg (W : I → I → ℝ) (hn : ∀ i j, 0 ≤ W i j)
     (diagonal : ∀ x, W x x = 1) (optimal : ∀ σ : Equiv.Perm I, (∏ t, W t (σ t)) ≤ 1) :
     ∃ q : I → ℝ, (∀ j, ∃ l, (j :: l).Nodup ∧ weight W j l = q j) ∧
       (∀ j l, weight W j l ≤ q j) ∧ ∀ i j, q i * W i j ≤ q j := by
@@ -124,17 +124,17 @@ theorem exists_walk_potential (W : I → I → ℝ) (pos : ∀ i j, 0 < W i j)
     rw [extended]
     by_cases hj : j ∈ l
     · obtain ⟨front, back, split⟩ := List.append_of_mem hj
-      have hn : (front ++ j :: back).Nodup := split ▸ hd
+      have hdistinct : (front ++ j :: back).Nodup := split ▸ hd
       have hf : (j :: front).Nodup := by
-        refine List.nodup_cons.mpr ⟨?_, List.Nodup.of_append_left hn⟩
-        exact fun h => (List.disjoint_of_nodup_append hn) h (by simp)
+        refine List.nodup_cons.mpr ⟨?_, List.Nodup.of_append_left hdistinct⟩
+        exact fun h => (List.disjoint_of_nodup_append hdistinct) h (by simp)
       have hcycle := cycle_le_one W diagonal optimal j front hf
       calc
         weight W j l = weight W j (front ++ [j]) * weight W j back := by
           rw [split, show front ++ j :: back = (front ++ [j]) ++ back by simp, weight_append]
           simp [start_append, start]
-        _ ≤ 1 * weight W j back := mul_le_mul_of_nonneg_right hcycle (weight_pos W pos j back).le
-        _ ≤ q j := by simpa using bounded_simple j back (List.Nodup.of_append_right hn)
+        _ ≤ 1 * weight W j back := mul_le_mul_of_nonneg_right hcycle (weight_nonneg W hn j back)
+        _ ≤ q j := by simpa using bounded_simple j back (List.Nodup.of_append_right hdistinct)
     · exact bounded_simple j l (List.nodup_cons.mpr ⟨hj, hd⟩)
   have bounded (j : I) (l : List I) : weight W j l ≤ q j := by
     induction l generalizing j with
@@ -142,8 +142,74 @@ theorem exists_walk_potential (W : I → I → ℝ) (pos : ∀ i j, 0 < W i j)
     | cons i l ih =>
       calc
         weight W j (i :: l) = weight W i l * W i j := by rw [weight, mul_comm]
-        _ ≤ q i * W i j := mul_le_mul_of_nonneg_right (ih i) (pos i j).le
+        _ ≤ q i * W i j := mul_le_mul_of_nonneg_right (ih i) (hn i j)
         _ ≤ q j := edge i j
   exact ⟨q, fun j => ⟨_, best_simple j, rfl⟩, bounded, edge⟩
+
+/-- The strictly positive version of the walk-potential lemma. -/
+theorem exists_walk_potential (W : I → I → ℝ) (pos : ∀ i j, 0 < W i j)
+    (diagonal : ∀ x, W x x = 1) (optimal : ∀ σ : Equiv.Perm I, (∏ t, W t (σ t)) ≤ 1) :
+    ∃ q : I → ℝ, (∀ j, ∃ l, (j :: l).Nodup ∧ weight W j l = q j) ∧
+      (∀ j l, weight W j l ≤ q j) ∧ ∀ i j, q i * W i j ≤ q j :=
+  exists_walk_potential_nonneg W (fun i j => (pos i j).le) diagonal optimal
+
+/-- One row of the synchronous maximum-product path dynamic program. -/
+noncomputable def potentialRound [Nonempty I] (W : I → I → ℝ) : ℕ → I → ℝ
+  | 0, _ => 1
+  | t+1, j => max (potentialRound W t j)
+      (univ.sup' univ_nonempty (fun i => potentialRound W t i * W i j))
+
+/-- After |I|−1 rounds the table contains all optimal path weights, including
+at vertices reached by paths with zero-weight edges. -/
+theorem potentialRound_exact [Nonempty I] (W : I → I → ℝ) (hn : ∀ i j, 0 ≤ W i j)
+    (diag : ∀ i, W i i = 1) (best : ∀ σ : Equiv.Perm I, (∏ i, W i (σ i)) ≤ 1) :
+    let prices := potentialRound W (Fintype.card I - 1)
+    (∀ j l, weight W j l ≤ prices j) ∧ (∀ i j, prices i * W i j ≤ prices j) := by
+  obtain ⟨q, attained, upper, edge⟩ := exists_walk_potential_nonneg W hn diag best
+  have below (t : ℕ) (j : I) : potentialRound W t j ≤ q j := by
+    induction t generalizing j with
+    | zero => exact upper j []
+    | succ t ih =>
+      apply max_le (ih _)
+      exact sup'_le _ _ fun i _ => (mul_le_mul_of_nonneg_right (ih i) (hn i j)).trans (edge i j)
+  have step (t : ℕ) (j : I) : potentialRound W t j ≤ potentialRound W (t+1) j :=
+    le_max_left _ _
+  have walks (j : I) (l : List I) : weight W j l ≤ potentialRound W l.length j := by
+    induction l generalizing j with
+    | nil => exact le_rfl
+    | cons i l ih =>
+      calc
+        _ = weight W i l * W i j := by rw [weight, mul_comm]
+        _ ≤ potentialRound W l.length i * W i j := mul_le_mul_of_nonneg_right (ih i) (hn i j)
+        _ ≤ potentialRound W (l.length+1) j :=
+          (le_sup' (fun z => potentialRound W l.length z * W z j) (mem_univ i)).trans (le_max_right _ _)
+  have exactPrice (j : I) : potentialRound W (Fintype.card I - 1) j = q j := by
+    apply le_antisymm (below _ _)
+    obtain ⟨l, simple, eq⟩ := attained j
+    have card : (j :: l).length ≤ Fintype.card I := by
+      simpa only [List.toFinset_card_of_nodup simple] using (j :: l).toFinset.card_le_univ
+    have length : l.length ≤ Fintype.card I - 1 := by simp only [List.length_cons] at card; omega
+    rw [← eq]
+    exact (walks j l).trans ((monotone_nat_of_le_succ (fun t => step t j)) length)
+  simp only [exactPrice]
+  exact ⟨upper, edge⟩
+
+/-- The tabulated price algorithm for the padded graph. Each round reads a
+single immutable vector and writes one entry per vertex of the next vector. -/
+noncomputable def priceTable {m : ℕ} [Nonempty (Fin m)] (W : Fin m → Fin m → ℝ) :
+    ℕ → Vector ℝ m
+  | 0 => Vector.replicate m 1
+  | t+1 =>
+    let old := priceTable W t
+    Vector.ofFn fun j => max (old.get j)
+      (univ.sup' univ_nonempty (fun i => old.get i * W i j))
+
+theorem priceTable_get {m : ℕ} [Nonempty (Fin m)] (W : Fin m → Fin m → ℝ)
+    (t : ℕ) (j : Fin m) : (priceTable W t).get j = potentialRound W t j := by
+  induction t generalizing j with
+  | zero => simp [priceTable, potentialRound, Vector.get]
+  | succ t ih =>
+    have entry (i : Fin m) : (priceTable W t)[i.val] = potentialRound W t i := ih i
+    simp [priceTable, potentialRound, Vector.get, entry]
 
 end EFX.MatchingPaths
