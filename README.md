@@ -1,4 +1,4 @@
-#approximate EFX
+# approximate EFX
 
 For every finite nonempty set of agents and every finite set of goods with nonnegative additive values, the development proves that a complete α-EFX allocation exists for the unique real root of 2α³ − 2α² + 2α − 1 = 0. The factor is approximately 0.647798871261. Every comparison includes the removal of goods worth zero to the observer. The same allocation satisfies the rational guarantee 20/31. [Public theorems](EFX/Finite.lean) · [Paper](../reassigned_triples_efx/main.pdf)
 
