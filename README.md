@@ -1,23 +1,93 @@
-# approximate EFX
+# A Lean formalisation of complete $\alpha$-EFX allocations
 
-For every finite nonempty set of agents and every finite set of goods with nonnegative additive values, the development proves that a complete α-EFX allocation exists for the unique real root of 2α³ − 2α² + 2α − 1 = 0. The factor is approximately 0.647798871261. Every comparison includes the removal of goods worth zero to the observer. The same allocation satisfies the rational guarantee 20/31. [Public theorems](EFX/Finite.lean) · [Paper](../reassigned_triples_efx/main.pdf)
+This repository contains a formalisation in Lean 4 of an improved approximation guarantee for envy-freeness up to any good (EFX) in the allocation of indivisible goods. The development establishes the existence of complete approximately EFX allocations for arbitrary non-negative additive valuations and formalises the correctness and operation counts of several components of the allocation algorithm.
 
-## What the runtime theorems check
+## Main theorem
 
-- The support reduction can use the alternating-search certificate of a maximum-cardinality positive matching. It freezes singleton bundles and glues the remaining allocation to them. The empty-core case puts all remaining goods in one previously empty bundle. [Support reduction](EFX/Support.lean)
-- On the surviving core, a positive saturating matching suffices to normalize a profile with arbitrary zero entries. The price computation stores one dummy vertex and tabulates exactly one relaxation round per real agent. The sparse maximum-product augmentation tables attain the largest bounded-walk score, and their scan counters count every inspected residual edge. [Matching](EFX/Matching.lean) · [Compressed prices](EFX/CompressedPrices.lean) · [Augmentation tables](EFX/AugmentingPaths.lean)
-- The replacement procedure tests each optional good once. Cached row totals supply the value of a putative deletion. Every remaining optional good is necessary for acceptance by some member of the source. [Greedy deletion](EFX/GreedyDeletion.lean)
-- Every completion move preserves admissibility and decreases an integer potential. Every run on an n-agent, m-good core has fewer than (n+1)(m+1)(n²+1) moves. The cubic theorem with a run witness ties the starting bundles and exceptional goods to the repaired seed and the terminal bundles to the returned owner map. [Move bound](EFX/Runtime.lean) · [Completion](EFX/Completion.lean) · [Public run theorem](EFX/Finite.lean)
-- For m>n, `CoreRun.total_operation_bound` combines the completion run with the edge inspections for cardinality-increasing augmentations, the compressed price schedule and the three nonrepeating agent passes. It gives an O(n⁴m²) bound in the original input dimensions, with explicit constants for an indexed scan operation, the support-matching primitive and the number of full graph traversals per iteration. The paper supplies the matching optimality argument, the standard graph runtimes and the polynomial bit-length analysis for rational input. [Operation count](EFX/AlgorithmCost.lean) · [Completion scan model](EFX/OperationCount.lean) · [Runtime proof](../reassigned_triples_efx/sections/runtime.tex)
+**Theorem.** For any number of agents with non-negative additive valuations over a finite set of indivisible goods, there exists a complete $\alpha$-EFX allocation, where $\alpha$ is the unique real root of
 
-## Build and audit
+$$
+2\alpha^3-2\alpha^2+2\alpha-1=0.
+$$
 
-The project pins Lean 4.24.0 and the mathlib revision in the Lake manifest. From this directory, with Elan installed, run
+Numerically,
+
+$$
+\alpha = 0.647798871261\ldots > \frac{\sqrt{5}-1}{2}.
+$$
+
+The theorem improves upon the golden-ratio approximation guarantee for complete EFX allocations with additive valuations and no restriction on the number of agents.
+
+An allocation $X=(X_i)_{i\in N}$ is complete if every good is assigned to exactly one agent. It is $\alpha$-EFX if, for every pair of agents $i,j\in N$ and every good $g\in X_j$,
+
+$$
+v_i(X_i)\geq \alpha\,v_i(X_j\setminus\{g\}).
+$$
+
+The formalisation includes all such comparisons, including the removal of goods that the comparing agent values at zero. It also establishes the rational guarantee of $20/31$-EFX as a consequence of the main theorem. The set of agents is assumed to be finite and nonempty.
+
+The public theorem statements are in [`EFX/Finite.lean`](EFX/Finite.lean).
+
+## What is formalised?
+
+The development follows the mathematical construction in the paper. It reduces the problem to an instance admitting a matching on positively valued goods, uses a maximum-product matching to rescale the valuations, constructs a partial allocation by forming pairs and triples and reassigning matched goods, and then completes the allocation while preserving approximate EFX.
+
+In addition to the existence theorem, the development verifies the invariants of the completion procedure, its termination, and quantitative bounds on the number of allocation operations. In particular, the public theorem with a run witness relates the initial allocation produced by the construction to the final complete allocation.
+
+The principal components are as follows.
+
+| File | Content |
+| --- | --- |
+| [`EFX/Finite.lean`](EFX/Finite.lean) | Public existence theorems for the algebraic factor and the rational factor $20/31$, together with the public run theorem. |
+| [`EFX/Support.lean`](EFX/Support.lean) | Reduction using an alternating-search certificate for a maximum-cardinality matching on the positive-support graph; extension of a residual allocation to the original instance. |
+| [`EFX/Matching.lean`](EFX/Matching.lean) | Matching-based rescaling of valuations, including instances with zero-valued goods. |
+| [`EFX/CompressedPrices.lean`](EFX/CompressedPrices.lean) | Computation of matching prices using a compressed dummy vertex and a bounded number of relaxation rounds. |
+| [`EFX/AugmentingPaths.lean`](EFX/AugmentingPaths.lean) | Correctness of bounded-walk augmentation tables and their edge-inspection counts. |
+| [`EFX/GreedyDeletion.lean`](EFX/GreedyDeletion.lean) | Inclusion-minimal replacement bundles obtained by testing each optional good once. |
+| [`EFX/Completion.lean`](EFX/Completion.lean) | Preservation of the admissibility invariants under completion moves. |
+| [`EFX/Runtime.lean`](EFX/Runtime.lean) | Termination and bounds on the number of completion moves. |
+| [`EFX/AlgorithmCost.lean`](EFX/AlgorithmCost.lean), [`EFX/OperationCount.lean`](EFX/OperationCount.lean) | Operation counts for the allocation procedure in the formalised cost model. |
+| [`Audit.lean`](Audit.lean) | Audit of public theorem statements, declarations, and axiom dependencies. |
+
+### Scope of the runtime formalisation
+
+For a core with $n$ agents and $m$ goods, the formalisation establishes that every completion run has fewer than
+
+$$
+(n+1)(m+1)(n^2+1)
+$$
+
+moves, using an integer-valued potential that decreases at every iteration.
+
+For $m>n$, the theorem `CoreRun.total_operation_bound` establishes an $O(n^4m^2)$ operation bound in the original input dimensions under the formalised cost model. This accounts for the completion run, augmentation edge inspections, the compressed price computation, and the initial allocation passes.
+
+The formal operation-count results should be distinguished from the full complexity analysis in the paper. The paper separately supplies the matching optimality argument, the standard graph-algorithm runtimes, and the polynomial encoding-length analysis for rational valuations. The formalisation is not a claim of end-to-end verification of an executable implementation and its bit complexity.
+
+## Building the project
+
+The project uses **Lean 4.24.0** and a pinned revision of mathlib. Install [Elan](https://github.com/leanprover/elan) if it is not already installed, and run the following commands from the root of the Lean project:
 
 ```sh
 lake exe cache get
 lake build
+```
+
+The first command retrieves the available precompiled mathlib cache. The second builds the formalisation using the project's pinned dependencies.
+
+## Auditing the proofs
+
+After building, run
+
+```sh
 lake env lean --trust=0 -DwarningAsError=true Audit.lean
 ```
 
-The audit checks the public statements and their dependencies, verifies the allowed axioms and replays every project declaration in a fresh kernel environment. It prints declaration and theorem counts for the current checkout. The allowed transitive axioms are `propext`, `Classical.choice` and `Quot.sound`. [Audit source](Audit.lean)
+The audit checks the public theorem statements and their transitive axiom dependencies. It also replays the project declarations in a fresh kernel environment and reports the declaration and theorem counts for the current checkout.
+
+The allowed transitive axioms are precisely the standard Lean axioms
+
+- `propext`
+- `Classical.choice`
+- `Quot.sound`
+
+See [`Audit.lean`](Audit.lean) for the audit itself.
